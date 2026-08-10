@@ -37,13 +37,13 @@ async function getNbrbRate() {
 }
 
 async function getAlfaRate() {
-  const response = await fetch("https://alfabankbyconvert.ru/", { headers: { "user-agent": "Mozilla/5.0", accept: "text/html" } });
-  if (!response.ok) throw new Error("Alfa mirror unavailable");
-  const text = await response.text();
-  const match = text.match(/RUBtoBYN[^0-9]+([0-9]+(?:\.[0-9]+)?)/i);
-  const bynPerRub = match ? Number(match[1]) : NaN;
-  if (!Number.isFinite(bynPerRub) || bynPerRub <= 0) throw new Error("Invalid Alfa rate");
-  return 1 / bynPerRub;
+  const response = await fetch("https://masterfin.by/rates", { headers: { "user-agent": "Mozilla/5.0", accept: "text/html" } });
+  if (!response.ok) throw new Error("Alfa rate source unavailable");
+  const text = (await response.text()).replace(/\\"/g, '"');
+  const match = text.match(/"slug":"alfa-bank"[\s\S]{0,1200}?"RUB":\{"buyRate":([0-9.]+),"sellRate":([0-9.]+),"updatedAt":"([^"]+)/i);
+  const bynPerRub = match ? Number(match[2]) : NaN;
+  if (!Number.isFinite(bynPerRub) || bynPerRub <= 0) throw new Error("Invalid Alfa sell rate");
+  return { rate: 1 / bynPerRub, updatedAt: match[3] };
 }
 
 async function getMirRate() {
@@ -62,7 +62,7 @@ async function ratesResponse() {
   const alfaOk = alfaResult.status === "fulfilled";
   const mirOk = mirResult.status === "fulfilled";
   return {
-    alfa: { rubPerByn: alfaOk ? alfaResult.value : nbrb.rate, shortLabel: alfaOk ? "Альфа • резерв" : "НБРБ • резерв", sourceUrl: alfaOk ? "https://alfabankbyconvert.ru/" : "https://www.nb-rb.by/apihelp/exrates.htm" },
+    alfa: { rubPerByn: alfaOk ? alfaResult.value.rate : nbrb.rate, shortLabel: alfaOk ? "Альфа • продажа RUB" : "НБРБ • резерв", updatedAt: alfaOk ? alfaResult.value.updatedAt : nbrb.date, sourceUrl: alfaOk ? "https://masterfin.by/rates" : "https://www.nb-rb.by/apihelp/exrates.htm" },
     mir: { rubPerByn: mirOk ? mirResult.value : nbrb.rate, shortLabel: mirOk ? "Мир • сегодня" : "НБРБ • резерв", sourceUrl: mirOk ? "https://onlymir.ru/BYN" : "https://www.nb-rb.by/apihelp/exrates.htm" },
     nbrb: { rubPerByn: nbrb.rate, date: nbrb.date },
     updatedAt: new Date().toISOString(), degraded: !alfaOk || !mirOk,
