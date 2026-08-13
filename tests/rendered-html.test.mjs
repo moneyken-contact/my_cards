@@ -23,5 +23,7 @@ test("server-renders the cards dashboard", async () => {
   assert.match(html, /Мои карты/);
   assert.match(html, /Альфа/);
   assert.match(html, /Беларусбанк/);
+  assert.match(html, /Наличные/);
+  assert.match(html, /Конвертер/);
   assert.doesNotMatch(html, /codex-preview|SkeletonPreview|react-loading-skeleton/i);
 });
