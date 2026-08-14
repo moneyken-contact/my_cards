@@ -1,13 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 
 type CardId = "alfa" | "belarusbank" | "cash";
 type BankId = Exclude<CardId, "cash">;
 type Currency = "BYN" | "RUB";
 type Page = "wallet" | "converter";
-type PageDirection = "page-forward" | "page-backward";
 type CardBalance = { id: CardId; name: string; shortName: string; balance: number };
 type Rate = { rubPerByn: number; shortLabel: string };
 type RateBundle = { alfa: Rate; mir: Rate; degraded: boolean; updatedAt: string };
@@ -96,7 +94,6 @@ function historyDate(value: string) {
 
 export default function Dashboard() {
   const [page, setPage] = useState<Page>("wallet");
-  const [pageDirection, setPageDirection] = useState<PageDirection>("page-forward");
   const [cards, setCards] = useState(DEFAULT_CARDS);
   const [rates, setRates] = useState(DEFAULT_RATES);
   const [rateLoading, setRateLoading] = useState(true);
@@ -224,30 +221,9 @@ export default function Dashboard() {
 
   function changePage(nextPage: Page) {
     if (nextPage === page) return;
-
-    const direction: PageDirection = nextPage === "converter" ? "page-forward" : "page-backward";
-    const commitPageChange = () => {
-      setPageDirection(direction);
-      setPage(nextPage);
-      setEditing(null);
-      setShowSettings(false);
-    };
-    const transitionDocument = document as Document & {
-      startViewTransition?: (update: () => void) => { finished: Promise<void> };
-    };
-
-    if (!transitionDocument.startViewTransition || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      commitPageChange();
-    } else {
-      document.documentElement.dataset.pageDirection = direction;
-      document.documentElement.classList.add("page-transitioning");
-      const transition = transitionDocument.startViewTransition(() => flushSync(commitPageChange));
-      transition.finished.finally(() => {
-        delete document.documentElement.dataset.pageDirection;
-        document.documentElement.classList.remove("page-transitioning");
-      });
-    }
-
+    setPage(nextPage);
+    setEditing(null);
+    setShowSettings(false);
     window.Telegram?.WebApp?.HapticFeedback?.impactOccurred("light");
   }
 
@@ -267,13 +243,14 @@ export default function Dashboard() {
   >
     <div className="ambient ambient-blue" /><div className="ambient ambient-red" /><div className="ambient ambient-green" />
 
-    <section className="page-stage">
-    {page === "wallet" ? <div className={`page-view page-wallet ${pageDirection}`} key="wallet">
+    <section className={`page-stage stage-${page}`}>
+    <div className={`page-view page-wallet ${page === "wallet" ? "active" : ""}`} aria-hidden={page !== "wallet"} inert={page !== "wallet"}>
       <header className="topbar"><div><p className="eyebrow">Личный кошелёк</p><h1>Мои деньги</h1></div><button className="icon-button" onClick={() => setShowSettings(true)} aria-label="Настроить поправку"><span className="gear">⚙</span></button></header>
       <section className="summary"><div className="summary-head"><span>Всего доступно</span><span className={`live-pill ${rateOffline ? "offline" : ""}`}><i />{rateLoading ? "Обновляем курсы" : rateOffline ? "Есть резервный курс" : "Курсы актуальны"}</span></div><strong>{money(totalByn, "BYN")}</strong><div className="rub-total">≈ {money(totalRub, "RUB")}</div><div className="summary-note">Карты и наличные считаются по выбранному для них курсу</div></section>
       <section className="cards-section"><div className="section-title"><h2>Карты и наличные</h2><span>Нажмите, чтобы обновить</span></div><div className="card-list">{cards.map((card) => <button key={card.id} className={`bank-card ${card.id}`} onClick={() => openEditor(card)}><span className="card-shine" /><span className="bank-row"><span className="bank-mark">{card.shortName}</span><span className="bank-name">{card.name}</span><span className="edit-mark">↗</span></span><span className="balance-label">{card.id === "cash" ? "Сумма наличными" : "Доступный баланс"}</span><strong>{money(card.balance, "BYN")}</strong><span className="card-rub">≈ {money(card.balance * effectiveRate(card.id), "RUB")}</span><span className="card-rate"><span>1 Br = {effectiveRate(card.id).toFixed(2)} ₽</span><span>{card.id === "cash" ? "Курс Альфа‑Банка" : rates[card.id].shortLabel}</span></span></button>)}</div></section>
       <section className="notice"><span className="notice-icon">i</span><p>Расчёт ориентировочный. Фактический курс фиксируется банком или платёжной системой при обработке операции и может немного отличаться.</p></section><footer>Балансы хранятся только на этом устройстве</footer>
-    </div> : <div className={`page-view page-converter ${pageDirection}`} key="converter">
+    </div>
+    <div className={`page-view page-converter ${page === "converter" ? "active" : ""}`} aria-hidden={page !== "converter"} inert={page !== "converter"}>
       <header className="converter-header"><p className="eyebrow">Курс Альфа‑Банка</p><h1>Конвертер</h1><p>Переводите белорусские рубли в российские и обратно.</p></header>
       <section className="converter-card">
         <div className="converter-rate"><span>Текущий курс</span><strong>1 Br = {alfaRate.toFixed(2)} ₽</strong><span className={`rate-status ${rateOffline ? "offline" : ""}`}>{rateLoading ? "Обновляем" : rateOffline ? "Резервный курс" : "Альфа‑Банк"}</span></div>
@@ -285,7 +262,7 @@ export default function Dashboard() {
       </section>
       <section className="history-section"><div className="section-title"><div><p className="eyebrow">Последние операции</p><h2>История обмена</h2></div><span>{history.length} из 5</span></div>{history.length ? <div className="history-list">{history.map((item) => <article className="history-item" key={item.id}><div className="history-icon">↗</div><div><strong>{money(item.amount, item.from)} → {money(item.result, item.to)}</strong><span>{historyDate(item.createdAt)}</span></div><small>1 Br = {item.rate.toFixed(2)} ₽</small></article>)}</div> : <div className="history-empty"><span>↗</span><strong>История пока пуста</strong><p>Выполните расчёт — здесь сохранятся пять последних обменов.</p></div>}</section>
       <footer>История хранится только на этом устройстве</footer>
-    </div>}
+    </div>
     </section>
 
     <nav className={`bottom-nav nav-${page}`} aria-label="Разделы приложения"><button className={page === "wallet" ? "active" : ""} onClick={() => changePage("wallet")} aria-current={page === "wallet" ? "page" : undefined}><span>▣</span>Кошелёк</button><button className={page === "converter" ? "active" : ""} onClick={() => changePage("converter")} aria-current={page === "converter" ? "page" : undefined}><span>⇄</span>Конвертер</button></nav>
