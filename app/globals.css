@@ -206,14 +206,16 @@ footer { margin-top: 20px; text-align: center; color: #646b7a; font-size: 10px; 
 .calendar-day.saved { border-color: rgba(124,233,181,.28); background: linear-gradient(145deg, rgba(136,240,193,.29), rgba(65,177,128,.17)); color: #caffdf; box-shadow: inset 0 1px 0 rgba(255,255,255,.09); }
 .calendar-day.saved::after { content: "✓"; position: absolute; right: 4px; bottom: 2px; color: #8ee2b5; font-size: 7px; }
 .calendar-day.missed { border-color: rgba(255,105,118,.22); background: linear-gradient(145deg, rgba(220,69,87,.22), rgba(132,40,55,.13)); color: #ffb3ba; }
+.calendar-day.before-start { border-color: rgba(255,255,255,.055); background: rgba(255,255,255,.025); color: #666e7c; }
 .calendar-day.future { color: #7b8291; background: rgba(255,255,255,.025); }
 .calendar-day.today { outline: 2px solid rgba(153,188,255,.72); outline-offset: 2px; }
 .calendar-day.empty { visibility: hidden; }
-.calendar-legend { display: flex; justify-content: center; gap: 13px; margin-top: 14px; color: #858d9e; font-size: 9px; }
+.calendar-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px 12px; margin-top: 14px; color: #858d9e; font-size: 9px; }
 .calendar-legend span { display: flex; align-items: center; gap: 5px; }
 .calendar-legend i { width: 7px; height: 7px; border-radius: 50%; }
 .calendar-legend i.saved { background: #7bd9aa; }
 .calendar-legend i.missed { background: #d85b6a; }
+.calendar-legend i.before-start { background: #555d6b; }
 .calendar-legend i.future { background: #656d7d; }
 .today-saving-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 15px; padding: 13px; border: 1px solid rgba(255,255,255,.08); border-radius: 16px; background: rgba(9,13,19,.3); }
 .today-saving-row > div span, .today-saving-row > div strong { display: block; }
@@ -223,6 +225,11 @@ footer { margin-top: 20px; text-align: center; color: #646b7a; font-size: 10px; 
 .today-saving-row button:disabled { opacity: .72; cursor: default; }
 .month-progress { margin: 11px 2px 0; color: var(--muted); font-size: 10px; }
 .month-progress strong { color: #c7d0df; }
+.reminder-row { display: flex; align-items: center; gap: 10px; margin-top: 13px; padding-top: 13px; border-top: 1px solid var(--line); }
+.reminder-bell { display: grid; place-items: center; width: 28px; height: 28px; border: 1px solid rgba(137,231,185,.18); border-radius: 10px; background: rgba(90,204,149,.1); color: #82d9ae; font-size: 8px; box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
+.reminder-row strong, .reminder-row small { display: block; }
+.reminder-row strong { color: #d8dce4; font-size: 10px; }
+.reminder-row small { margin-top: 3px; color: #7f8796; font-size: 9px; line-height: 1.35; }
 
 .savings-form { margin-top: 18px; padding: 17px; border-radius: 24px; }
 .form-title { display: flex; align-items: center; gap: 11px; margin-bottom: 15px; }

@@ -1,0 +1,1 @@
+CREATE INDEX `idx_savings_reminders_enabled` ON `savings_reminders` (`reminder_enabled`);

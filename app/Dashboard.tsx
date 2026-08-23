@@ -21,7 +21,7 @@ type ExchangeRecord = {
 
 declare global {
   interface Window {
-    Telegram?: { WebApp?: { ready: () => void; expand: () => void; initDataUnsafe?: { user?: { id?: number | string } }; setHeaderColor?: (color: string) => void; setBackgroundColor?: (color: string) => void; HapticFeedback?: { impactOccurred: (style: "light" | "medium") => void } } };
+    Telegram?: { WebApp?: { ready: () => void; expand: () => void; initData?: string; initDataUnsafe?: { user?: { id?: number | string } }; setHeaderColor?: (color: string) => void; setBackgroundColor?: (color: string) => void; HapticFeedback?: { impactOccurred: (style: "light" | "medium") => void } } };
   }
 }
 
@@ -36,10 +36,13 @@ const DEFAULT_RATES: Record<BankId, Rate> = {
 };
 const STORAGE_PREFIX = "my-cards-v4";
 const HISTORY_PREFIX = "exchange-history-v2";
-const SAVINGS_PREFIX = "savings-v1";
+const SAVINGS_PREFIX = "savings-v2";
 const DEVICE_ID_KEY = "my-cards-device-id-v1";
 const LEGACY_KEYS = ["my-cards-v3", "my-cards-v2", "my-cards-v1", "exchange-history-v1"];
 const DAILY_SAVING = 2;
+const SAVINGS_START_DATE = "2026-08-22";
+const INITIAL_SAVED_DAYS = ["2026-08-22", "2026-08-23"];
+const INITIAL_SAVING_BALANCE = 4;
 
 function safeNumber(value: unknown, fallback = 0) {
   const numeric = Number(value);
@@ -143,12 +146,13 @@ export default function Dashboard() {
   const [converterAmount, setConverterAmount] = useState("");
   const [fromCurrency, setFromCurrency] = useState<Currency>("BYN");
   const [history, setHistory] = useState<ExchangeRecord[]>([]);
-  const [savingBalance, setSavingBalance] = useState(0);
-  const [savedDays, setSavedDays] = useState<string[]>([]);
+  const [savingBalance, setSavingBalance] = useState(INITIAL_SAVING_BALANCE);
+  const [savedDays, setSavedDays] = useState<string[]>(INITIAL_SAVED_DAYS);
   const [extraAmount, setExtraAmount] = useState("");
   const [countAhead, setCountAhead] = useState(false);
   const [deductAmount, setDeductAmount] = useState("");
   const [savingsNotice, setSavingsNotice] = useState("");
+  const [reminderStatus, setReminderStatus] = useState<"idle" | "active" | "unavailable">("idle");
   const [calendarExpanded, setCalendarExpanded] = useState(false);
   const touchStartX = useRef<number | null>(null);
   const storageKey = useRef("");
@@ -175,9 +179,10 @@ export default function Dashboard() {
       const savedHistory = JSON.parse(window.localStorage.getItem(historyKey.current) || "[]");
       if (Array.isArray(savedHistory)) setHistory(savedHistory.slice(0, 5));
 
-      const savedSavings = JSON.parse(window.localStorage.getItem(savingsKey.current) || "{}");
-      if (Number.isFinite(Number(savedSavings.balance))) setSavingBalance(Math.max(0, Number(savedSavings.balance)));
-      if (Array.isArray(savedSavings.savedDays)) {
+      const storedSavings = window.localStorage.getItem(savingsKey.current);
+      const savedSavings = JSON.parse(storedSavings || "{}");
+      if (storedSavings && Number.isFinite(Number(savedSavings.balance))) setSavingBalance(Math.max(0, Number(savedSavings.balance)));
+      if (storedSavings && Array.isArray(savedSavings.savedDays)) {
         setSavedDays(savedSavings.savedDays.filter((value: unknown) => typeof value === "string"));
       }
 
@@ -224,6 +229,32 @@ export default function Dashboard() {
       window.localStorage.setItem(savingsKey.current, JSON.stringify({ balance: savingBalance, savedDays }));
     }
   }, [savingBalance, savedDays, mounted]);
+
+  useEffect(() => {
+    if (!mounted) return;
+    const initData = window.Telegram?.WebApp?.initData;
+    if (!initData) {
+      setReminderStatus("unavailable");
+      return;
+    }
+
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => {
+      fetch("/api/savings-reminder", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ initData, savedDays }),
+        signal: controller.signal,
+      }).then((response) => {
+        setReminderStatus(response.ok ? "active" : "unavailable");
+      }).catch(() => setReminderStatus("unavailable"));
+    }, 350);
+
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [mounted, savedDays]);
 
   const effectiveRate = (id: CardId) => {
     const bankId: BankId = id === "cash" ? "alfa" : id;
@@ -345,6 +376,7 @@ export default function Dashboard() {
     if (!today) return "";
     const key = dayKey(date);
     if (savedDays.includes(key)) return "saved";
+    if (key < SAVINGS_START_DATE) return "before-start";
     if (date > today) return "future";
     return "missed";
   }
@@ -422,9 +454,10 @@ export default function Dashboard() {
             ><span>{date.getDate()}</span></div>
             : <div className="calendar-day empty" key={`empty-${index}`} />)}
         </div>
-        <div className="calendar-legend"><span><i className="saved" />Отложено</span><span><i className="missed" />Пропущено</span><span><i className="future" />Впереди</span></div>
+        <div className="calendar-legend"><span><i className="saved" />Отложено</span><span><i className="missed" />Пропущено</span><span><i className="before-start" />До старта</span><span><i className="future" />Впереди</span></div>
         <div className="today-saving-row"><div><span>Сегодня</span><strong>{todaySaved ? "Взнос уже засчитан" : `Пора отложить ${usd(DAILY_SAVING)}`}</strong></div><button onClick={markToday} disabled={todaySaved}>{todaySaved ? "Готово ✓" : `+${usd(DAILY_SAVING)}`}</button></div>
         <p className="month-progress">В этом месяце отмечено дней: <strong>{savedThisMonth}</strong></p>
+        <div className="reminder-row"><span className="reminder-bell">●</span><div><strong>Напоминание в 20:00</strong><small>{reminderStatus === "active" ? "Активно · только если за день не отложено $2" : reminderStatus === "unavailable" ? "Активируется при открытии внутри Telegram" : "Подключаем уведомления…"}</small></div></div>
       </section>
 
       <section className="savings-form glass-panel">

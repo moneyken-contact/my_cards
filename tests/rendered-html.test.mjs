@@ -29,5 +29,7 @@ test("server-renders the cards dashboard", async () => {
   assert.match(html, /Дополнительные пополнения/);
   assert.match(html, /Засчитать авансом/);
   assert.match(html, /VISA/);
+  assert.match(html, /\$4,00/);
+  assert.match(html, /Напоминание в 20:00/);
   assert.doesNotMatch(html, /codex-preview|SkeletonPreview|react-loading-skeleton/i);
 });
