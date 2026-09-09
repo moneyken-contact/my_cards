@@ -4,11 +4,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 type CardId = "alfa" | "belarusbank" | "cash";
 type BankId = Exclude<CardId, "cash">;
-type Currency = "BYN" | "RUB";
+type Currency = "BYN" | "RUB" | "USD";
+type QuoteCurrency = Exclude<Currency, "BYN">;
 type Page = "wallet" | "converter" | "savings";
 type CardBalance = { id: CardId; name: string; shortName: string; balance: number };
 type Rate = { rubPerByn: number; shortLabel: string };
-type RateBundle = { alfa: Rate; mir: Rate; degraded: boolean; updatedAt: string };
+type UsdRate = { usdPerByn: number; shortLabel: string };
+type RateBundle = { alfa: Rate; mir: Rate; usd: UsdRate; degraded: boolean; usdDegraded: boolean; updatedAt: string };
 type ExchangeRecord = {
   id: string;
   createdAt: string;
@@ -34,6 +36,7 @@ const DEFAULT_RATES: Record<BankId, Rate> = {
   alfa: { rubPerByn: 27.55, shortLabel: "Альфа • сохранённый" },
   belarusbank: { rubPerByn: 27.55, shortLabel: "Мир • сохранённый" },
 };
+const DEFAULT_USD_RATE: UsdRate = { usdPerByn: 0.3255, shortLabel: "Сохранённый курс" };
 const STORAGE_PREFIX = "my-cards-v4";
 const HISTORY_PREFIX = "exchange-history-v2";
 const SAVINGS_PREFIX = "savings-v2";
@@ -65,6 +68,17 @@ function normalizeRate(value: unknown, fallback: Rate): Rate {
   };
 }
 
+function normalizeUsdRate(value: unknown): UsdRate {
+  if (!value || typeof value !== "object") return DEFAULT_USD_RATE;
+  const candidate = value as Partial<UsdRate>;
+  return {
+    usdPerByn: positiveRate(candidate.usdPerByn, DEFAULT_USD_RATE.usdPerByn),
+    shortLabel: typeof candidate.shortLabel === "string" && candidate.shortLabel.trim()
+      ? candidate.shortLabel
+      : DEFAULT_USD_RATE.shortLabel,
+  };
+}
+
 function storageScope() {
   const telegramId = window.Telegram?.WebApp?.initDataUnsafe?.user?.id;
   if (telegramId !== undefined && telegramId !== null && String(telegramId).trim()) {
@@ -80,7 +94,17 @@ function storageScope() {
 }
 
 function money(value: number, currency: Currency) {
-  return `${new Intl.NumberFormat("ru-BY", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(safeNumber(value))} ${currency === "BYN" ? "Br" : "₽"}`;
+  const formatted = new Intl.NumberFormat("ru-BY", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(safeNumber(value));
+  if (currency === "USD") return `$${formatted}`;
+  return `${formatted} ${currency === "BYN" ? "Br" : "₽"}`;
+}
+
+function currencySymbol(currency: Currency) {
+  return currency === "BYN" ? "Br" : currency === "RUB" ? "₽" : "$";
+}
+
+function rateText(rate: number, currency: QuoteCurrency) {
+  return `1 Br = ${rate.toFixed(currency === "USD" ? 4 : 2)} ${currencySymbol(currency)}`;
 }
 
 function parseAmount(value: string) {
@@ -136,8 +160,10 @@ export default function Dashboard() {
   const [page, setPage] = useState<Page>("wallet");
   const [cards, setCards] = useState(DEFAULT_CARDS);
   const [rates, setRates] = useState(DEFAULT_RATES);
+  const [usdRate, setUsdRate] = useState(DEFAULT_USD_RATE);
   const [rateLoading, setRateLoading] = useState(true);
   const [rateOffline, setRateOffline] = useState(false);
+  const [usdRateOffline, setUsdRateOffline] = useState(false);
   const [markup, setMarkup] = useState(0);
   const [editing, setEditing] = useState<CardId | null>(null);
   const [draft, setDraft] = useState("");
@@ -145,6 +171,7 @@ export default function Dashboard() {
   const [mounted, setMounted] = useState(false);
   const [converterAmount, setConverterAmount] = useState("");
   const [fromCurrency, setFromCurrency] = useState<Currency>("BYN");
+  const [quoteCurrency, setQuoteCurrency] = useState<QuoteCurrency>("RUB");
   const [history, setHistory] = useState<ExchangeRecord[]>([]);
   const [savingBalance, setSavingBalance] = useState(INITIAL_SAVING_BALANCE);
   const [savedDays, setSavedDays] = useState<string[]>(INITIAL_SAVED_DAYS);
@@ -212,11 +239,20 @@ export default function Dashboard() {
       if (cancelled) return;
       const alfa = normalizeRate(data.alfa, DEFAULT_RATES.alfa);
       const belarusbank = normalizeRate(data.mir, DEFAULT_RATES.belarusbank);
+      const usd = normalizeUsdRate(data.usd);
       setRates({ alfa, belarusbank });
+      setUsdRate(usd);
+      setUsdRateOffline(Boolean(data.usdDegraded)
+        || usd.usdPerByn === DEFAULT_USD_RATE.usdPerByn && data.usd?.usdPerByn !== DEFAULT_USD_RATE.usdPerByn);
       setRateOffline(Boolean(data.degraded)
         || alfa.rubPerByn === DEFAULT_RATES.alfa.rubPerByn && data.alfa?.rubPerByn !== DEFAULT_RATES.alfa.rubPerByn
         || belarusbank.rubPerByn === DEFAULT_RATES.belarusbank.rubPerByn && data.mir?.rubPerByn !== DEFAULT_RATES.belarusbank.rubPerByn);
-    }).catch(() => !cancelled && setRateOffline(true)).finally(() => !cancelled && setRateLoading(false));
+    }).catch(() => {
+      if (!cancelled) {
+        setRateOffline(true);
+        setUsdRateOffline(true);
+      }
+    }).finally(() => !cancelled && setRateLoading(false));
     return () => { cancelled = true; };
   }, []);
 
@@ -265,10 +301,13 @@ export default function Dashboard() {
   const totalByn = useMemo(() => cards.reduce((sum, card) => sum + card.balance, 0), [cards]);
   const totalRub = useMemo(() => cards.reduce((sum, card) => sum + card.balance * effectiveRate(card.id), 0), [cards, rates, markup]);
   const alfaRate = positiveRate(rates.alfa?.rubPerByn, DEFAULT_RATES.alfa.rubPerByn);
-  const toCurrency: Currency = fromCurrency === "BYN" ? "RUB" : "BYN";
+  const selectedRate = quoteCurrency === "RUB" ? alfaRate : usdRate.usdPerByn;
+  const selectedRateOffline = quoteCurrency === "RUB" ? rateOffline : usdRateOffline;
+  const selectedRateSource = quoteCurrency === "RUB" ? "Альфа‑Банк" : usdRate.shortLabel;
+  const toCurrency: Currency = fromCurrency === "BYN" ? quoteCurrency : "BYN";
   const numericConverterAmount = parseAmount(converterAmount);
   const converterResult = Number.isFinite(numericConverterAmount) && numericConverterAmount > 0
-    ? fromCurrency === "BYN" ? numericConverterAmount * alfaRate : numericConverterAmount / alfaRate
+    ? fromCurrency === "BYN" ? numericConverterAmount * selectedRate : numericConverterAmount / selectedRate
     : 0;
   const today = mounted ? startOfDay(new Date()) : null;
   const todayKey = today ? dayKey(today) : "";
@@ -294,7 +333,15 @@ export default function Dashboard() {
   }
 
   function switchCurrency() {
-    setFromCurrency((current) => current === "BYN" ? "RUB" : "BYN");
+    setFromCurrency((current) => current === "BYN" ? quoteCurrency : "BYN");
+    setConverterAmount("");
+    window.Telegram?.WebApp?.HapticFeedback?.impactOccurred("light");
+  }
+
+  function selectQuoteCurrency(currency: QuoteCurrency) {
+    if (currency === quoteCurrency) return;
+    setQuoteCurrency(currency);
+    setFromCurrency((current) => current === "BYN" ? current : currency);
     setConverterAmount("");
     window.Telegram?.WebApp?.HapticFeedback?.impactOccurred("light");
   }
@@ -308,7 +355,7 @@ export default function Dashboard() {
       to: toCurrency,
       amount: numericConverterAmount,
       result: converterResult,
-      rate: alfaRate,
+      rate: selectedRate,
     };
     const nextHistory = [record, ...history].slice(0, 5);
     setHistory(nextHistory);
@@ -415,16 +462,17 @@ export default function Dashboard() {
       <section className="notice"><span className="notice-icon">i</span><p>Расчёт ориентировочный. Фактический курс фиксируется банком или платёжной системой при обработке операции и может немного отличаться.</p></section><footer>Балансы хранятся только на этом устройстве</footer>
     </div>
     <div className={`page-view page-converter ${page === "converter" ? "active" : ""}`} aria-hidden={page !== "converter"} inert={page !== "converter"}>
-      <header className="converter-header"><p className="eyebrow">Курс Альфа‑Банка</p><h1>Конвертер</h1><p>Переводите белорусские рубли в российские и обратно.</p></header>
+      <header className="converter-header"><p className="eyebrow">BYN • RUB • USD</p><h1>Конвертер</h1><p>Переводите белорусские рубли в российские рубли или доллары и обратно.</p></header>
       <section className="converter-card">
-        <div className="converter-rate"><span>Текущий курс</span><strong>1 Br = {alfaRate.toFixed(2)} ₽</strong><span className={`rate-status ${rateOffline ? "offline" : ""}`}>{rateLoading ? "Обновляем" : rateOffline ? "Резервный курс" : "Альфа‑Банк"}</span></div>
-        <label className="converter-field"><span>У меня есть</span><div><input inputMode="decimal" autoComplete="off" value={converterAmount} onChange={(event) => setConverterAmount(event.target.value)} placeholder="0,00" aria-label={`Сумма в ${fromCurrency}`} /><b>{fromCurrency === "BYN" ? "Br" : "₽"}</b></div></label>
+        <div className="currency-picker" role="group" aria-label="Выберите валюту"><button className={quoteCurrency === "RUB" ? "active" : ""} onClick={() => selectQuoteCurrency("RUB")} aria-pressed={quoteCurrency === "RUB"}><span>₽</span>Рубли</button><button className={quoteCurrency === "USD" ? "active" : ""} onClick={() => selectQuoteCurrency("USD")} aria-pressed={quoteCurrency === "USD"}><span>$</span>Доллары</button></div>
+        <div className="converter-rate"><span>Текущий курс</span><strong>{rateText(selectedRate, quoteCurrency)}</strong><span className={`rate-status ${selectedRateOffline ? "offline" : ""}`}>{rateLoading ? "Обновляем" : selectedRateOffline ? "Резервный курс" : selectedRateSource}</span></div>
+        <label className="converter-field"><span>У меня есть</span><div><input inputMode="decimal" autoComplete="off" value={converterAmount} onChange={(event) => setConverterAmount(event.target.value)} placeholder="0,00" aria-label={`Сумма в ${fromCurrency}`} /><b>{currencySymbol(fromCurrency)}</b></div></label>
         <button className="swap-button" onClick={switchCurrency} aria-label="Поменять валюты местами">⇅</button>
         <div className="converter-field result-field"><span>Я получу</span><div><strong>{money(converterResult, toCurrency)}</strong></div></div>
         <button className="primary-button converter-action" onClick={saveExchange} disabled={!converterResult}>Рассчитать и добавить в историю</button>
         <p className="converter-note">Введённая сумма не сохраняется и будет пустой при следующем открытии.</p>
       </section>
-      <section className="history-section"><div className="section-title"><div><p className="eyebrow">Последние операции</p><h2>История обмена</h2></div><span>{history.length} из 5</span></div>{history.length ? <div className="history-list">{history.map((item) => <article className="history-item" key={item.id}><div className="history-icon">↗</div><div><strong>{money(item.amount, item.from)} → {money(item.result, item.to)}</strong><span>{historyDate(item.createdAt)}</span></div><small>1 Br = {item.rate.toFixed(2)} ₽</small></article>)}</div> : <div className="history-empty"><span>↗</span><strong>История пока пуста</strong><p>Выполните расчёт — здесь сохранятся пять последних обменов.</p></div>}</section>
+      <section className="history-section"><div className="section-title"><div><p className="eyebrow">Последние операции</p><h2>История обмена</h2></div><span>{history.length} из 5</span></div>{history.length ? <div className="history-list">{history.map((item) => { const quote: QuoteCurrency = item.from === "USD" || item.to === "USD" ? "USD" : "RUB"; return <article className="history-item" key={item.id}><div className="history-icon">↗</div><div><strong>{money(item.amount, item.from)} → {money(item.result, item.to)}</strong><span>{historyDate(item.createdAt)}</span></div><small>{rateText(item.rate, quote)}</small></article>; })}</div> : <div className="history-empty"><span>↗</span><strong>История пока пуста</strong><p>Выполните расчёт — здесь сохранятся пять последних обменов.</p></div>}</section>
       <footer>История хранится только на этом устройстве</footer>
     </div>
     <div className={`page-view page-savings ${page === "savings" ? "active" : ""}`} aria-hidden={page !== "savings"} inert={page !== "savings"}>

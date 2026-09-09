@@ -5,9 +5,10 @@ type NbrbResponse = {
 };
 
 const FALLBACK_RATE = 27.55;
+const FALLBACK_USD_PER_BYN = 0.3255;
 
-async function getNbrbRate() {
-  const response = await fetch("https://api.nbrb.by/exrates/rates/RUB?parammode=2", {
+async function getNbrbRate(currency: "RUB" | "USD") {
+  const response = await fetch(`https://api.nbrb.by/exrates/rates/${currency}?parammode=2`, {
     headers: { accept: "application/json" },
     cache: "no-store",
   });
@@ -45,30 +46,40 @@ async function getMirRate() {
 }
 
 export async function GET() {
-  const [nbrbResult, alfaResult, mirResult] = await Promise.allSettled([
-    getNbrbRate(),
+  const [nbrbRubResult, nbrbUsdResult, alfaResult, mirResult] = await Promise.allSettled([
+    getNbrbRate("RUB"),
+    getNbrbRate("USD"),
     getAlfaRate(),
     getMirRate(),
   ]);
-  const nbrb = nbrbResult.status === "fulfilled" ? nbrbResult.value : { rate: FALLBACK_RATE, date: null };
+  const nbrbRub = nbrbRubResult.status === "fulfilled" ? nbrbRubResult.value : { rate: FALLBACK_RATE, date: null };
+  const nbrbUsd = nbrbUsdResult.status === "fulfilled" ? nbrbUsdResult.value : { rate: FALLBACK_USD_PER_BYN, date: null };
   const alfaOk = alfaResult.status === "fulfilled";
   const mirOk = mirResult.status === "fulfilled";
+  const usdOk = nbrbUsdResult.status === "fulfilled";
 
   return Response.json({
     alfa: {
-      rubPerByn: alfaOk ? alfaResult.value.rate : nbrb.rate,
+      rubPerByn: alfaOk ? alfaResult.value.rate : nbrbRub.rate,
       shortLabel: alfaOk ? "Альфа • продажа RUB" : "НБРБ • резерв",
-      updatedAt: alfaOk ? alfaResult.value.updatedAt : nbrb.date,
+      updatedAt: alfaOk ? alfaResult.value.updatedAt : nbrbRub.date,
       sourceUrl: alfaOk ? "https://masterfin.by/rates" : "https://www.nb-rb.by/apihelp/exrates.htm",
     },
     mir: {
-      rubPerByn: mirOk ? mirResult.value : nbrb.rate,
+      rubPerByn: mirOk ? mirResult.value : nbrbRub.rate,
       shortLabel: mirOk ? "Мир • сегодня" : "НБРБ • резерв",
       sourceUrl: mirOk ? "https://onlymir.ru/BYN" : "https://www.nb-rb.by/apihelp/exrates.htm",
     },
-    nbrb: { rubPerByn: nbrb.rate, date: nbrb.date },
+    usd: {
+      usdPerByn: nbrbUsd.rate,
+      shortLabel: usdOk ? "НБРБ • официальный курс" : "Сохранённый курс",
+      date: nbrbUsd.date,
+      sourceUrl: "https://api.nbrb.by/exrates/rates/USD?parammode=2",
+    },
+    nbrb: { rubPerByn: nbrbRub.rate, date: nbrbRub.date },
     updatedAt: new Date().toISOString(),
     degraded: !alfaOk || !mirOk,
+    usdDegraded: !usdOk,
   }, {
     headers: {
       "cache-control": "public, max-age=120",

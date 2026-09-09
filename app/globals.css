@@ -140,6 +140,11 @@ footer { margin-top: 20px; text-align: center; color: #646b7a; font-size: 10px; 
 .converter-header { margin-bottom: 22px; }
 .converter-header > p:last-child { max-width: 360px; margin: 10px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
 .converter-card { position: relative; padding: 18px; border: 1px solid rgba(255,255,255,.09); border-radius: 25px; background: linear-gradient(145deg, rgba(34,39,53,.94), rgba(20,24,33,.96)); box-shadow: 0 18px 50px rgba(0,0,0,.24); }
+.currency-picker { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 18px; padding: 4px; border: 1px solid rgba(255,255,255,.08); border-radius: 15px; background: rgba(10,13,19,.72); }
+.currency-picker button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; border: 0; border-radius: 11px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 740; cursor: pointer; transition: background .2s ease, color .2s ease, transform .15s ease; }
+.currency-picker button:active { transform: scale(.98); }
+.currency-picker button.active { background: rgba(52,120,246,.19); color: #ccdbff; box-shadow: inset 0 0 0 1px rgba(111,158,255,.18); }
+.currency-picker button span { font-size: 17px; }
 .converter-rate { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 3px 12px; margin-bottom: 18px; padding-bottom: 15px; border-bottom: 1px solid var(--line); }
 .converter-rate > span:first-child { color: var(--muted); font-size: 11px; }
 .converter-rate strong { grid-row: span 2; color: #b9cdff; font-size: 17px; }
