@@ -1,11 +1,13 @@
-import type { Metadata } from "next";
-import Dashboard from "./Dashboard";
-
-export const metadata: Metadata = {
-  title: "Мои карты — BYN в RUB",
-  description: "Личный конвертер балансов белорусских карт в российские рубли.",
-};
+import Converter from "./Converter";
 
 export default function Home() {
-  return <Dashboard />;
+  return (
+    <main className="exchange-shell">
+      <header className="exchange-header">
+        <h1>Конвертер</h1>
+        <div className="exchange-illustration" aria-hidden="true"><i /><i /></div>
+      </header>
+      <Converter />
+    </main>
+  );
 }

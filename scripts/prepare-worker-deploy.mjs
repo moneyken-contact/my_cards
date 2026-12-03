@@ -12,7 +12,7 @@ config.d1_databases = [
     migrations_dir: "../../drizzle",
   },
 ];
-config.triggers = { crons: ["0 17 * * *"] };
+config.triggers = { crons: [] };
 config.observability = { enabled: true };
 
 await writeFile(configPath, `${JSON.stringify(config)}\n`);

@@ -13,25 +13,19 @@ async function render() {
   );
 }
 
-test("server-renders the cards dashboard", async () => {
+test("server-renders the converter as the only screen", async () => {
   const response = await render();
   assert.equal(response.status, 200);
   assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
 
   const html = await response.text();
-  assert.match(html, /<title>Мои карты — BYN в RUB<\/title>/i);
-  assert.match(html, /Мои карты/);
-  assert.match(html, /Альфа/);
-  assert.match(html, /Беларусбанк/);
-  assert.match(html, /Наличные/);
-  assert.match(html, /Конвертер/);
-  assert.match(html, /BYN • RUB • USD/);
-  assert.match(html, /Доллары/);
-  assert.match(html, /Накопления/);
-  assert.match(html, /Дополнительные пополнения/);
-  assert.match(html, /Засчитать авансом/);
-  assert.match(html, /VISA/);
-  assert.match(html, /\$4,00/);
-  assert.match(html, /Напоминание в 20:00/);
+  assert.match(html, /<title>Конвертер валют — BYN, RUB и USD<\/title>/i);
+  assert.match(html, /<h1>Конвертер<\/h1>/);
+  assert.match(html, /aria-label="Выбор валюты"/);
+  assert.doesNotMatch(html, /Валютная пара|Рассчитывает сумму сразу при вводе|При обмене фактическая сумма может отличаться|exchange-kicker/);
+  assert.match(html, /У меня есть/);
+  assert.match(html, /Я получу/);
+  assert.match(html, /Поменять валюты местами/);
+  assert.doesNotMatch(html, /Мои карты|Беларусбанк|Наличные|Накопления|История обмена|Рассчитать и добавить в историю/i);
   assert.doesNotMatch(html, /codex-preview|SkeletonPreview|react-loading-skeleton/i);
 });

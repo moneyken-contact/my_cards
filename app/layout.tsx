@@ -3,13 +3,12 @@ import Script from "next/script";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Мои карты — BYN в RUB",
-  description: "Личный Telegram‑конвертер балансов белорусских карт в российские рубли.",
+  title: "Конвертер валют — BYN, RUB и USD",
+  description: "Пересчёт белорусских рублей в российские рубли и доллары США, и обратно.",
   icons: { icon: "/favicon.svg", shortcut: "/favicon.svg" },
   openGraph: {
-    title: "Мои карты",
-    description: "BYN → RUB без лишних расчётов",
-    images: [{ url: "/og.png", width: 1792, height: 1024, alt: "Мои карты — BYN в RUB" }],
+    title: "Конвертер валют",
+    description: "Мгновенный пересчёт BYN, RUB и USD.",
   },
 };
 
