@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import SectionNav from "../SectionNav";
+import ToolScreen from "../ToolScreen";
 import Calculator from "./Calculator";
 
 const title = "Калькулятор";
@@ -13,14 +13,8 @@ export const metadata: Metadata = {
 
 export default function CalculatorPage() {
   return (
-    <>
-      <main className="calculator-shell">
-        <header className="section-header">
-          <h1>{title}</h1>
-        </header>
-        <Calculator />
-      </main>
-      <SectionNav current="/calculator" />
-    </>
+    <ToolScreen title={title} current="/calculator">
+      <Calculator />
+    </ToolScreen>
   );
 }

@@ -34,7 +34,18 @@ export default function SectionNav({ current }: { current: (typeof sections)[num
               keyboardNavigation.current = event.detail === 0;
             }}
           >
-            {name}
+            <svg className="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              {href === "/" ? (
+                <path d="M3 8h17m-4-4 4 4-4 4m5 4H4m4-4-4 4 4 4" />
+              ) : (
+                <>
+                  <rect x="5" y="3" width="14" height="18" rx="3" />
+                  <path d="M9 8h6m-6 4h.01M15 12h.01M9 16h.01M15 16h.01" strokeWidth="2" />
+                </>
+              )}
+            </svg>
+            <span>{name}</span>
           </a>
         ))}
       </nav>

@@ -47,7 +47,7 @@ export default function Calculator() {
   const swipeStart = useRef<{ id: number; x: number; y: number } | null>(null);
   const formula = visibleFormula(state);
   const display = state.mode === "error" ? "Ошибка" : formatDisplay(state.entry, state.mode === "entry");
-  const displayScale = 1 / (display.length * 0.67);
+  const displayScale = 1 / (display.length * 0.63);
 
   useEffect(() => {
     const line = formulaLine.current;
@@ -104,7 +104,7 @@ export default function Calculator() {
 
   return (
     <section className="calculator" aria-label="Вычисления">
-      <div className="calculator-screen">
+      <div className="calculator-screen" data-mode={state.mode}>
         {formula && (
           <div className="calculator-operation" ref={formulaLine} tabIndex={0} aria-label="Текущее выражение">
             <span>{formula.replaceAll(" ", "\u2009")}</span>

@@ -22,7 +22,7 @@ test("server-renders the converter as the home section", async () => {
   assert.match(html, /<title>Конвертер валют — BYN, RUB и USD<\/title>/i);
   assert.match(html, /<h1>Конвертер<\/h1>/);
   assert.match(html, /<\/main><div class="section-toolbar"><nav[^>]*aria-label="Разделы приложения"[^>]*data-section="converter"[^>]*>.*<\/nav><button[^>]*class="theme-gear"/s);
-  assert.match(html, /href="\/calculator"[^>]*>Калькулятор<\/a>/);
+  assert.match(html, /href="\/calculator"[^>]*><svg[^>]*aria-hidden="true"[^>]*>.*?<\/svg><span>Калькулятор<\/span><\/a>/s);
   assert.match(html, /aria-label="Выбор валюты"/);
   assert.doesNotMatch(html, /Валютная пара|Рассчитывает сумму сразу при вводе|При обмене фактическая сумма может отличаться|exchange-kicker/);
   assert.match(html, /У меня есть/);
@@ -40,8 +40,8 @@ test("server-renders the calculator at its direct URL", async () => {
   assert.match(html, /<title>Калькулятор<\/title>/);
   assert.match(html, /<header class="section-header"><h1>Калькулятор<\/h1><\/header>/);
   assert.match(html, /<\/main><div class="section-toolbar"><nav[^>]*aria-label="Разделы приложения"[^>]*data-section="calculator"[^>]*>.*<\/nav><button[^>]*class="theme-gear"/s);
-  assert.match(html, /<a(?=[^>]*aria-current="page")(?=[^>]*href="\/calculator")[^>]*>Калькулятор<\/a>/);
-  assert.match(html, /<a[^>]*href="\/"[^>]*>Конвертер<\/a>/);
+  assert.match(html, /<a(?=[^>]*aria-current="page")(?=[^>]*href="\/calculator")[^>]*>.*?<span>Калькулятор<\/span><\/a>/s);
+  assert.match(html, /<a[^>]*href="\/"[^>]*>.*?<span>Конвертер<\/span><\/a>/s);
   assert.match(html, /<output class="calculator-display"[^>]*>0<\/output>/);
   assert.doesNotMatch(html, /Буфер обмена|calculator-clipboard/);
   assert.doesNotMatch(html, /class="calculator-operation"/);

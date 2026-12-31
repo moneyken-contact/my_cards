@@ -11,13 +11,13 @@ const initialTheme: Theme = { accent: { color: null }, background: { color: null
 const colors = {
   accent: {
     label: "Акцентный цвет",
-    defaultColor: "#ff9a59",
-    presets: ["#8faac7", "#85b3ae", "#93b39b", "#aca0c6", "#c79eae"],
+    defaultColor: "#a8cff0",
+    presets: ["#a8cff0", "#8faac7", "#85b3ae", "#aca0c6", "#c79eae"],
   },
   background: {
     label: "Цвет фона",
-    defaultColor: "#1c1917",
-    presets: ["#303138", "#364356", "#374941", "#eee3d6", "#e4e9ef"],
+    defaultColor: "#111111",
+    presets: ["#111111", "#262626", "#424242", "#dddddd", "#f0f0f0"],
   },
 };
 
@@ -99,7 +99,8 @@ function ColorControls({ kind, setting, onChange, onUndo }: {
       <div className="theme-swatches" role="group" aria-label={`${label}: готовые цвета`}>
         {presets.map((hex) => (
           <button key={hex} type="button" className="theme-swatch" aria-label={`${label} ${hex}`}
-            aria-pressed={current === hex} style={{ backgroundColor: hex }} onClick={() => choose(hex)} />
+            aria-pressed={current === hex} style={{ backgroundColor: hex, color: isLight(hex) ? "#000" : "#fff" }}
+            onClick={() => choose(hex === defaultColor ? null : hex)} />
         ))}
       </div>
       <form className="theme-color-form" onSubmit={(event) => {
@@ -122,7 +123,7 @@ function ColorControls({ kind, setting, onChange, onUndo }: {
         </label>
         <button type="submit" className="theme-apply">Применить</button>
       </form>
-      {invalid && <p className="theme-color-error" id={`theme-${kind}-error`} role="alert">Введите HEX-код, например #93b39b.</p>}
+      {invalid && <p className="theme-color-error" id={`theme-${kind}-error`} role="alert">Введите HEX-код, например {defaultColor}.</p>}
       <div className="theme-color-actions">
         <button type="button" disabled={setting.previous === undefined} onClick={() => {
           setDraft(null);
@@ -171,7 +172,12 @@ export default function ThemeSettings() {
           dialog.current?.showModal();
           setOpen(true);
         }}>
-        <span className="theme-gear-icon" aria-hidden="true" />
+        <svg className="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 7h6m4 0h6M4 17h10m4 0h2" />
+          <circle cx="12" cy="7" r="2" />
+          <circle cx="16" cy="17" r="2" />
+        </svg>
       </button>
       <dialog ref={dialog} className="theme-settings" id="theme-settings" aria-labelledby="theme-title"
         onClose={() => { setOpen(false); trigger.current?.focus(); }}
